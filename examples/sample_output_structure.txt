@@ -1,0 +1,39 @@
+Example Output Structure
+========================
+
+When you export emails, the tool creates an organized folder structure:
+
+spark-export/
+├── user@example.com/
+│   ├── eml/                          # EML files organized by folder
+│   │   ├── INBOX/
+│   │   │   ├── 2025-10-15_143021_JohnDoe_Project-Update-Meeting.eml
+│   │   │   ├── 2025-10-16_091530_Firebase_Crash-Report-iOS.eml
+│   │   │   └── ...
+│   │   ├── Sent Mail/
+│   │   │   ├── 2025-10-15_150000_Me_Re-Project-Update.eml
+│   │   │   └── ...
+│   │   ├── Drafts/
+│   │   │   └── ...
+│   │   ├── Trash/
+│   │   │   └── ...
+│   │   └── [Gmail]/
+│   │       ├── All Mail/
+│   │       │   └── ...
+│   │       └── Starred/
+│   │           └── ...
+│   ├── mbox/                         # MBOX archives (if --format mbox or both)
+│   │   ├── INBOX.mbox
+│   │   ├── Sent Mail.mbox
+│   │   └── ...
+│   ├── email_index.csv               # Searchable CSV index of all emails
+│   └── export_summary.txt            # Human-readable export summary
+└── export.log                        # Debug log (no email content)
+
+File Naming Convention:
+  YYYY-MM-DD_HHMMSS_SenderName_Subject-Truncated.eml
+
+  Examples:
+  • 2025-10-15_143021_JohnDoe_Project-Update-Meeting.eml
+  • 2025-10-16_091530_Firebase_Crash-Report-iOS-v2.eml
+  • 2025-11-01_082841_Jira_OP-21-FE-Subscribe-to-symbols.eml

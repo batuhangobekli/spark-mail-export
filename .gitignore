@@ -1,3 +1,18 @@
+# ============================================================
+# SAFETY: Prevent exported email data from being committed
+# ============================================================
+*.eml
+*.mbox
+**/eml_files/
+**/attachments/
+**/email_index.csv
+**/export_summary.txt
+**/export.log
+**/spark-export/
+
+# macOS
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
