@@ -1,5 +1,10 @@
 # ✉️ Spark Mac Mail Export
 
+<div align="left">
+  <img height="450" alt="Spark Mac Mail Export Showcase" src="https://github.com/user-attachments/assets/184d6a36-73bb-41fc-86e3-f6fc4fed4e25" />
+</div>
+<br>
+
 Export your emails from [Spark Mail](https://sparkmailapp.com)'s local cache on macOS.
 
 > Works even when email accounts are **disabled or deleted** — as long as Spark still has the data cached locally on your Mac.
