@@ -32,6 +32,7 @@ import shutil
 import sqlite3
 import sys
 import textwrap
+import time
 from datetime import datetime, timezone
 from email import encoders
 from email.mime.base import MIMEBase
@@ -82,6 +83,25 @@ BANNER = r"""
 ║     Export your emails from Spark's local cache on macOS     ║
 ╚══════════════════════════════════════════════════════════════╝
 """
+
+ANSI_CYAN = "\033[96m"
+ANSI_BOLD = "\033[1m"
+ANSI_DIM = "\033[2m"
+ANSI_RESET = "\033[0m"
+
+
+def print_banner(animated=False):
+    """Print the app banner with subtle terminal styling."""
+    lines = BANNER.strip("\n").splitlines()
+    use_style = sys.stdout.isatty()
+    for line in lines:
+        if use_style:
+            print(f"{ANSI_BOLD}{ANSI_CYAN}{line}{ANSI_RESET}")
+        else:
+            print(line)
+        if animated and use_style:
+            time.sleep(0.035)
+    print()
 
 
 # ============================================================
@@ -142,7 +162,12 @@ class InteractiveMenu:
         """Draw the persistent app banner and return the next row."""
         banner_lines = BANNER.strip("\n").splitlines()
         for i, line in enumerate(banner_lines):
-            stdscr.addstr(i, 0, line, curses.A_BOLD)
+            attr = curses.A_BOLD
+            try:
+                attr |= curses.color_pair(3)
+            except curses.error:
+                pass
+            stdscr.addstr(i, 0, line, attr)
         return len(banner_lines) + 1
 
     @staticmethod
@@ -150,6 +175,7 @@ class InteractiveMenu:
         curses.curs_set(0)  # Hide cursor
         curses.use_default_colors()
         curses.init_pair(1, curses.COLOR_BLACK, curses.COLOR_CYAN)
+        curses.init_pair(3, curses.COLOR_CYAN, -1)
 
         current = default
         while True:
@@ -186,6 +212,7 @@ class InteractiveMenu:
         curses.use_default_colors()
         curses.init_pair(1, curses.COLOR_BLACK, curses.COLOR_CYAN)
         curses.init_pair(2, curses.COLOR_GREEN, -1)
+        curses.init_pair(3, curses.COLOR_CYAN, -1)
 
         current = 0
         selected = set()
@@ -1540,7 +1567,7 @@ def main():
 
     # Banner
     if not args.quiet:
-        print(BANNER)
+        print_banner(animated=is_interactive)
 
     # Detect Spark
     detector = SparkDetector()
