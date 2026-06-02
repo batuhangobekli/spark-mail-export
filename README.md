@@ -1,5 +1,10 @@
 # ✉️ Spark Mac Mail Export
 
+[![PyPI version](https://img.shields.io/pypi/v/spark-mail-export.svg)](https://pypi.org/project/spark-mail-export/)
+[![Supported Python versions](https://img.shields.io/pypi/pyversions/spark-mail-export.svg)](https://pypi.org/project/spark-mail-export/)
+[![Build Status](https://github.com/batuhangobekli/spark-mail-export/actions/workflows/python-publish.yml/badge.svg)](https://github.com/batuhangobekli/spark-mail-export/actions)
+[![License](https://img.shields.io/pypi/l/spark-mail-export.svg)](https://github.com/batuhangobekli/spark-mail-export/blob/master/LICENSE)
+
 <div align="left">
   <img height="450" alt="Spark Mac Mail Export Showcase" src="https://github.com/user-attachments/assets/184d6a36-73bb-41fc-86e3-f6fc4fed4e25" />
 </div>
@@ -194,27 +199,29 @@ For the full disclaimer, see [DISCLAIMER.md](DISCLAIMER.md).
 
 You can audit the entire tool — it's a single Python file. See [SECURITY.md](SECURITY.md) for details.
 
-## 📦 Installation (Optional)
+## 📦 Installation
 
-### Direct Download (Simplest)
+### Using pipx (Recommended)
+
+[pipx](https://pipx.pypa.io/stable/) is the best way to safely install Python CLI tools.
 
 ```bash
-curl -sLO https://raw.githubusercontent.com/batuhangobekli/spark-mac-mail-export/master/spark_mail_export.py
+pipx install spark-mail-export
+spark-mail-export
+```
+
+### Using pip
+
+```bash
+pip install spark-mail-export
+spark-mail-export
+```
+
+### Direct Download
+
+```bash
+curl -sLO https://raw.githubusercontent.com/batuhangobekli/spark-mail-export/master/spark_mail_export.py
 python3 spark_mail_export.py
-```
-
-### pip / pipx
-
-```bash
-pip install spark-mac-mail-export
-spark-mac-mail-export
-```
-
-Or with pipx (recommended for CLI tools):
-
-```bash
-pipx install spark-mac-mail-export
-spark-mac-mail-export
 ```
 
 ## 🤝 Contributing
