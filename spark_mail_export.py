@@ -44,27 +44,33 @@ from email.utils import formatdate
 # ============================================================
 
 # Known Spark data locations on macOS
-SPARK_DATA_PATHS = [
-    # Shared Group Container (used by both Classic and Desktop)
+SPARK_CLASSIC_DATA_PATHS = [
+    # Shared Group Container used by Spark Classic
     os.path.expanduser(
         "~/Library/Group Containers/3L68KQB4HG.group.com.readdle.smartemail"
     ),
+]
+
+SPARK_DESKTOP_CORE_DATA_PATHS = [
     # Spark Desktop (website download)
-    os.path.expanduser("~/Library/Application Support/Spark Desktop"),
-    # Spark Desktop (App Store) — sandboxed container
+    os.path.expanduser("~/Library/Application Support/Spark Desktop/core-data"),
+    # Spark Desktop (App Store)
     os.path.expanduser(
-        "~/Library/Containers/com.readdle.SparkDesktop/Data/Library/Application Support/Spark Desktop"
+        "~/Library/Containers/com.readdle.SparkDesktop.appstore/Data/Library/Application Support/Spark Desktop/core-data"
     ),
-    # Spark Desktop (App Store) — alternative
+    # Spark Desktop (direct download / alternative bundle id)
     os.path.expanduser(
-        "~/Library/Containers/com.readdle.SparkDesktop.appstore/Data/Library/Application Support/Spark Desktop"
+        "~/Library/Containers/com.readdle.SparkDesktop/Data/Library/Application Support/Spark Desktop/core-data"
     ),
 ]
 
-SPARK_APP_PATHS = [
+SPARK_CLASSIC_APP_PATHS = [
     "/Applications/Spark.app",
-    "/Applications/Spark Desktop.app",
     os.path.expanduser("~/Applications/Spark.app"),
+]
+
+SPARK_DESKTOP_APP_PATHS = [
+    "/Applications/Spark Desktop.app",
     os.path.expanduser("~/Applications/Spark Desktop.app"),
 ]
 
@@ -132,6 +138,14 @@ class InteractiveMenu:
     # ---- Curses implementations ----
 
     @staticmethod
+    def _draw_banner(stdscr):
+        """Draw the persistent app banner and return the next row."""
+        banner_lines = BANNER.strip("\n").splitlines()
+        for i, line in enumerate(banner_lines):
+            stdscr.addstr(i, 0, line, curses.A_BOLD)
+        return len(banner_lines) + 1
+
+    @staticmethod
     def _curses_select_one(stdscr, title, options, default):
         curses.curs_set(0)  # Hide cursor
         curses.use_default_colors()
@@ -140,12 +154,13 @@ class InteractiveMenu:
         current = default
         while True:
             stdscr.clear()
-            stdscr.addstr(0, 0, title, curses.A_BOLD)
-            stdscr.addstr(1, 0, "Use ↑/↓ to navigate, Enter to select", curses.A_DIM)
-            stdscr.addstr(2, 0, "")
+            start_y = InteractiveMenu._draw_banner(stdscr)
+            stdscr.addstr(start_y, 0, title, curses.A_BOLD)
+            stdscr.addstr(start_y + 1, 0, "Use ↑/↓ to navigate, Enter to select", curses.A_DIM)
+            stdscr.addstr(start_y + 2, 0, "")
 
             for i, opt in enumerate(options):
-                y = i + 3
+                y = start_y + i + 3
                 if i == current:
                     stdscr.attron(curses.color_pair(1))
                     stdscr.addstr(y, 0, f"  ▸ {opt}  ")
@@ -179,12 +194,13 @@ class InteractiveMenu:
 
         while True:
             stdscr.clear()
-            stdscr.addstr(0, 0, title, curses.A_BOLD)
-            stdscr.addstr(1, 0, "Use ↑/↓ to navigate, Space to toggle, Enter to confirm", curses.A_DIM)
-            stdscr.addstr(2, 0, "")
+            start_y = InteractiveMenu._draw_banner(stdscr)
+            stdscr.addstr(start_y, 0, title, curses.A_BOLD)
+            stdscr.addstr(start_y + 1, 0, "Use ↑/↓ to navigate, Space to toggle, Enter to confirm", curses.A_DIM)
+            stdscr.addstr(start_y + 2, 0, "")
 
             for i, opt in enumerate(display_options):
-                y = i + 3
+                y = start_y + i + 3
                 if i == 0:
                     # "Select All" option
                     all_selected = len(selected) == len(options)
@@ -205,7 +221,7 @@ class InteractiveMenu:
                     stdscr.addstr(y, 0, label)
 
             # Footer
-            footer_y = len(display_options) + 4
+            footer_y = start_y + len(display_options) + 4
             count = len(selected)
             stdscr.addstr(footer_y, 0, f"  {count} selected", curses.A_DIM)
 
@@ -373,38 +389,65 @@ class SparkDetector:
         self.cache_db = None
         self.messages_data_dir = None
         self.app_path = None
+        self.data_sources = {
+            "classic": None,
+            "desktop": None,
+        }
+        self.apps = {
+            "classic": self._empty_app("classic", "Spark Classic"),
+            "desktop": self._empty_app("desktop", "Spark Desktop"),
+        }
+        self.selected_app = None
 
-    def detect(self):
+    @staticmethod
+    def _empty_app(kind, name):
+        return {
+            "kind": kind,
+            "name": name,
+            "path": None,
+            "bundle_id": "",
+            "version": "",
+            "installed": False,
+        }
+
+    def app_display_name(self, app):
+        """Return the user-facing app name."""
+        if app["kind"] == "classic":
+            return "Spark Classic"
+        if app["kind"] == "desktop":
+            return "Spark Desktop"
+        return app["name"]
+
+    def app_generation_label(self, app):
+        """Return the app generation label."""
+        if app["kind"] == "classic":
+            return "Legacy"
+        if app["kind"] == "desktop":
+            return "New"
+        return ""
+
+    def app_selection_label(self, app):
+        """Return the app label shown in interactive selectors."""
+        version = f" v{app['version']}" if app["version"] else ""
+        generation = self.app_generation_label(app)
+        suffix = f" ({generation})" if generation else ""
+        return f"{self.app_display_name(app)}{version}{suffix}"
+
+    def detect(self, app_choice="auto"):
         """Find Spark installation and data. Returns True if found."""
         if platform.system() != "Darwin":
             print("✗ Error: This tool only works on macOS.")
             print("  Spark Mail stores its local data in macOS-specific locations.")
             return False
 
-        # Find Spark app
-        for path in SPARK_APP_PATHS:
-            if os.path.exists(path):
-                self.app_path = path
-                break
+        self._detect_apps()
+        self._detect_data_sources()
 
-        # Find Spark data
-        for base_path in SPARK_DATA_PATHS:
-            db_dir = os.path.join(base_path, "databases")
-            messages_db = os.path.join(db_dir, "messages.sqlite")
-            cache_db = os.path.join(db_dir, "cache.sqlite")
-
-            if os.path.isfile(messages_db) and os.path.isfile(cache_db):
-                self.data_path = base_path
-                self.messages_db = messages_db
-                self.cache_db = cache_db
-                self.messages_data_dir = os.path.join(db_dir, "messagesData")
-                break
-
-        if not self.data_path:
+        if not any(self.data_sources.values()):
             print("✗ Error: Could not find Spark Mail data on this Mac.")
             print()
             print("  Checked the following locations:")
-            for p in SPARK_DATA_PATHS:
+            for p in self._checked_data_locations():
                 print(f"    • {p}")
             print()
             print("  Possible reasons:")
@@ -412,42 +455,223 @@ class SparkDetector:
             print("    2. Spark Mail has never been opened")
             print("    3. The data is in a non-standard location")
             print()
-            if not self.app_path:
+            if not self.installed_apps():
                 print("  Spark Mail app was also not found in /Applications.")
                 print("  Install Spark from: https://sparkmailapp.com")
             return False
 
-        # Detect version
-        self._detect_version()
+        if app_choice is not None and not self.select_app(app_choice):
+            return False
+
+        self._sync_legacy_app_fields()
         return True
 
-    def _detect_version(self):
-        """Try to detect the Spark version."""
-        if self.app_path:
-            info_plist = os.path.join(self.app_path, "Contents", "Info.plist")
+    def _detect_apps(self):
+        """Detect installed Spark apps independently."""
+        self.apps["classic"] = self._detect_app(
+            "classic", "Spark Classic", SPARK_CLASSIC_APP_PATHS
+        )
+        self.apps["desktop"] = self._detect_app(
+            "desktop", "Spark Desktop", SPARK_DESKTOP_APP_PATHS
+        )
+
+    def _detect_data_sources(self):
+        """Detect Classic and Desktop database sources independently."""
+        self.data_sources["classic"] = self._detect_classic_data_source()
+        self.data_sources["desktop"] = self._detect_desktop_data_source()
+
+    def _detect_classic_data_source(self):
+        """Find Spark Classic's shared-container database source."""
+        for base_path in SPARK_CLASSIC_DATA_PATHS:
+            db_dir = os.path.join(base_path, "databases")
+            source = self._build_data_source(
+                "classic",
+                "Spark Classic shared data",
+                base_path,
+                db_dir,
+                os.path.join(db_dir, "messagesData"),
+            )
+            if source:
+                return source
+        return None
+
+    def _detect_desktop_data_source(self):
+        """Find Spark Desktop's core-data database source."""
+        for db_dir in SPARK_DESKTOP_CORE_DATA_PATHS:
+            source = self._build_data_source(
+                "desktop",
+                "Spark Desktop core-data",
+                db_dir,
+                db_dir,
+                self._desktop_messages_data_dir(db_dir),
+            )
+            if source:
+                return source
+        return None
+
+    def _build_data_source(self, kind, label, data_path, db_dir, messages_data_dir):
+        """Build a data-source record if the expected DB files exist."""
+        messages_db = os.path.join(db_dir, "messages.sqlite")
+        cache_db = os.path.join(db_dir, "cache.sqlite")
+        if not (os.path.isfile(messages_db) and os.path.isfile(cache_db)):
+            return None
+        return {
+            "kind": kind,
+            "label": label,
+            "data_path": data_path,
+            "db_dir": db_dir,
+            "messages_db": messages_db,
+            "cache_db": cache_db,
+            "messages_data_dir": messages_data_dir,
+        }
+
+    def _desktop_messages_data_dir(self, db_dir):
+        """Return Spark Desktop's cached attachment directory."""
+        app_support_suffix = os.path.join(
+            "Library", "Application Support", "Spark Desktop", "core-data"
+        )
+        caches_suffix = os.path.join("Library", "Caches", "Spark Desktop", "messagesData")
+        if db_dir.endswith(app_support_suffix):
+            base = db_dir[: -len(app_support_suffix)].rstrip(os.sep)
+            return os.path.join(base, caches_suffix)
+
+        user_caches = os.path.expanduser("~/Library/Caches/Spark Desktop/messagesData")
+        return user_caches
+
+    def _checked_data_locations(self):
+        """Return data locations checked during detection."""
+        locations = [os.path.join(p, "databases") for p in SPARK_CLASSIC_DATA_PATHS]
+        locations.extend(SPARK_DESKTOP_CORE_DATA_PATHS)
+        return locations
+
+    def _detect_app(self, kind, name, paths):
+        """Return metadata for the first installed app in paths."""
+        app = self._empty_app(kind, name)
+        for path in paths:
+            if not os.path.exists(path):
+                continue
+
+            app.update({"path": path, "installed": True})
+            info_plist = os.path.join(path, "Contents", "Info.plist")
             if os.path.exists(info_plist):
                 try:
                     import plistlib
 
                     with open(info_plist, "rb") as f:
                         plist = plistlib.load(f)
-                    bundle_id = plist.get("CFBundleIdentifier", "")
-                    version = plist.get("CFBundleShortVersionString", "unknown")
-
-                    if "SparkDesktop" in bundle_id:
-                        self.spark_version = f"Spark Desktop v{version}"
-                    else:
-                        self.spark_version = f"Spark Classic v{version}"
-                    return
+                    app["bundle_id"] = plist.get("CFBundleIdentifier", "")
+                    app["version"] = plist.get("CFBundleShortVersionString", "")
                 except Exception:
                     pass
-        self.spark_version = "Spark (version unknown)"
+            return app
+        return app
+
+    def installed_apps(self):
+        """Return installed Spark app metadata."""
+        return [app for app in self.apps.values() if app["installed"]]
+
+    def select_app(self, app_choice="auto"):
+        """Select the Spark app and matching data source."""
+        if app_choice not in ("auto", "classic", "desktop"):
+            print(f"✗ Error: Unknown Spark app choice '{app_choice}'.")
+            return False
+
+        installed = self.installed_apps()
+        if app_choice == "auto":
+            if len(installed) == 1:
+                return self.select_app(installed[0]["kind"])
+            if self.data_sources["classic"]:
+                return self.select_app("classic")
+            if self.data_sources["desktop"]:
+                return self.select_app("desktop")
+            self.selected_app = installed[0] if installed else None
+            self._clear_data_source()
+            self._sync_legacy_app_fields()
+            return bool(self.selected_app)
+
+        app = self.apps[app_choice]
+        if not app["installed"]:
+            label = app["name"]
+            print(f"✗ Error: {label} is not installed on this Mac.")
+            print(f"  Use --app auto, or install {label} and try again.")
+            return False
+
+        source = self.data_sources[app_choice]
+        if not source:
+            print(f"✗ Error: Could not find local data for {app['name']}.")
+            print("  Open Spark, let it sync, then try again.")
+            return False
+
+        self.selected_app = app
+        self._apply_data_source(source)
+        self._sync_legacy_app_fields()
+        return True
+
+    def _apply_data_source(self, source):
+        """Apply a detected data source to legacy detector fields."""
+        self.data_path = source["data_path"]
+        self.messages_db = source["messages_db"]
+        self.cache_db = source["cache_db"]
+        self.messages_data_dir = source["messages_data_dir"]
+
+    def _clear_data_source(self):
+        self.data_path = None
+        self.messages_db = None
+        self.cache_db = None
+        self.messages_data_dir = None
+
+    def _sync_legacy_app_fields(self):
+        """Keep existing public fields aligned with the selected app."""
+        if self.selected_app:
+            self.app_path = self.selected_app["path"]
+            version = self.selected_app["version"] or "unknown"
+            generation = self.app_generation_label(self.selected_app)
+            suffix = f" ({generation})" if generation else ""
+            self.spark_version = f"{self.app_display_name(self.selected_app)} v{version}{suffix}"
+        else:
+            self.app_path = None
+            self.spark_version = "Spark (version unknown)"
+
+    def data_sources_are_same(self):
+        """Return True when Classic and Desktop resolve to the same DB files."""
+        classic = self.data_sources.get("classic")
+        desktop = self.data_sources.get("desktop")
+        if not (classic and desktop):
+            return False
+        return (
+            os.path.abspath(classic["messages_db"]) == os.path.abspath(desktop["messages_db"])
+            and os.path.abspath(classic["cache_db"]) == os.path.abspath(desktop["cache_db"])
+        )
+
+    def app_status_lines(self):
+        """Return human-readable install status lines."""
+        lines = []
+        for kind in ("classic", "desktop"):
+            app = self.apps[kind]
+            if app["installed"]:
+                lines.append(f"✓ {self.app_selection_label(app)}")
+            else:
+                text = f"• {app['name']}: not installed"
+                if sys.stdout.isatty():
+                    text = f"\033[2m{text}\033[0m"
+                lines.append(text)
+        return lines
 
     def print_status(self):
         """Print detection results."""
-        print(f"✓ Found {self.spark_version}")
-        print(f"  Database: {self.messages_db}")
-        print(f"  Cache:    {self.cache_db}")
+        self.print_app_status()
+        self.print_selected_source_status()
+
+    def print_app_status(self):
+        """Print installed Spark app availability."""
+        print("Detected Spark installations:")
+        for line in self.app_status_lines():
+            print(f"  {line}")
+
+    def print_selected_source_status(self):
+        """Print the selected Spark source and database paths."""
+        if self.selected_app:
+            print(f"✓ Selected {self.spark_version}")
 
 
 # ============================================================
@@ -560,16 +784,23 @@ class SparkDatabaseReader:
 
     def get_messages(self, account_pk, folder_name=None, date_from=None, date_to=None):
         """Get messages for an account with optional filters."""
-        query = """
-            SELECT pk, accountPk, messageType,
-                   creationDate, receivedDate,
-                   messageId, messageFrom, messageSender,
-                   messageReplayTo, messageTo, messageCc, messageBcc,
-                   subject, shortBody,
-                   inInbox, inSent, inDrafts, inTrash,
-                   starred, unseen, snoozed,
-                   numberOfFileAttachments,
-                   conversationPk
+        columns = self._table_columns("messages")
+
+        def col(name, default="NULL"):
+            if name in columns:
+                return name
+            return f"{default} AS {name}"
+
+        query = f"""
+            SELECT {col("pk")}, {col("accountPk")}, {col("messageType")},
+                   {col("creationDate")}, {col("receivedDate")},
+                   {col("messageId")}, {col("messageFrom")}, {col("messageSender")},
+                   {col("messageReplayTo")}, {col("messageTo")}, {col("messageCc")}, {col("messageBcc")},
+                   {col("subject")}, {col("shortBody")},
+                   {col("inInbox", "0")}, {col("inSent", "0")}, {col("inDrafts", "0")}, {col("inTrash", "0")},
+                   {col("starred", "0")}, {col("unseen", "0")}, {col("snoozed", "0")},
+                   {col("numberOfFileAttachments", "0")},
+                   {col("conversationPk")}
             FROM messages
             WHERE accountPk = ?
         """
@@ -612,6 +843,14 @@ class SparkDatabaseReader:
         except sqlite3.OperationalError as e:
             print(f"✗ Error reading messages: {e}")
             return []
+
+    def _table_columns(self, table_name):
+        """Return a set of column names for a table."""
+        try:
+            cursor = self._msg_conn.execute(f"PRAGMA table_info({table_name})")
+            return {row["name"] for row in cursor}
+        except sqlite3.OperationalError:
+            return set()
 
     def _get_folder_name(self, message_pk):
         """Get the folder name for a message."""
@@ -701,7 +940,7 @@ class SparkDatabaseReader:
 
         # Try exact name match first
         if attachment_name:
-            exact_path = os.path.join(msg_data_dir, attachment_name)
+            exact_path = self._safe_child_path(msg_data_dir, attachment_name)
             if os.path.isfile(exact_path):
                 return exact_path
 
@@ -719,6 +958,18 @@ class SparkDatabaseReader:
         except OSError:
             pass
         return None
+
+    @staticmethod
+    def _safe_child_path(base_dir, child_name):
+        """Return child path only if it stays inside base_dir."""
+        base_abs = os.path.abspath(base_dir)
+        child_abs = os.path.abspath(os.path.join(base_abs, child_name))
+        try:
+            if os.path.commonpath([base_abs, child_abs]) != base_abs:
+                return ""
+        except ValueError:
+            return ""
+        return child_abs
 
 
 # ============================================================
@@ -1052,6 +1303,43 @@ class EmailExporter:
 # ============================================================
 
 
+def interactive_select_app(detector):
+    """Select which installed Spark app/source to use for the export."""
+    installed = detector.installed_apps()
+    if not installed:
+        return detector.select_app("auto")
+
+    if detector.data_sources_are_same():
+        detector.selected_app = None
+        detector._sync_legacy_app_fields()
+        print()
+        print("✓ Classic and Desktop use the same shared Spark data cache.")
+        print("  No Spark app selection is needed for this export.")
+        return detector.select_app("auto")
+
+    if len(installed) == 1:
+        if not detector.select_app(installed[0]["kind"]):
+            return False
+        return True
+
+    options = []
+    for app in installed:
+        display_name = detector.app_selection_label(app)
+        source = detector.data_sources.get(app["kind"])
+        if source:
+            options.append(display_name)
+        else:
+            options.append(f"{display_name} (no local data found)")
+
+    idx = InteractiveMenu.select_one("Select Spark app to export from:", options, default=0)
+    if idx < 0:
+        return False
+
+    if not detector.select_app(installed[idx]["kind"]):
+        return False
+    return True
+
+
 def interactive_select_accounts(accounts):
     """Let user select accounts using arrow-key navigation."""
     options = []
@@ -1071,7 +1359,24 @@ def interactive_select_accounts(accounts):
     return [accounts[i] for i in indices]
 
 
-def interactive_export_options():
+def format_selected_accounts(accounts):
+    """Return display labels for selected accounts."""
+    labels = []
+    for acc in accounts:
+        email = acc["email"] or acc["display_name"] or f"Account {acc['pk']}"
+        labels.append(f"{email} ({acc['message_count']:,} emails)")
+    return labels
+
+
+def print_selected_accounts_context(accounts):
+    """Print currently selected accounts for plain input prompts."""
+    print()
+    print("  Selected account(s):")
+    for label in format_selected_accounts(accounts):
+        print(f"    • {label}")
+
+
+def interactive_export_options(selected_accounts):
     """Let user choose export options using arrow-key navigation."""
     options = [
         "Export all emails",
@@ -1085,8 +1390,10 @@ def interactive_export_options():
     date_to = None
 
     if idx == 1:
+        print_selected_accounts_context(selected_accounts)
         folder_filter = input("\n  Folder name (e.g., INBOX, Sent Mail): ").strip()
     elif idx == 2:
+        print_selected_accounts_context(selected_accounts)
         date_from = input("\n  Start date (YYYY-MM-DD): ").strip() or None
         date_to = input("  End date (YYYY-MM-DD): ").strip() or None
 
@@ -1109,9 +1416,11 @@ def interactive_format():
     return "eml"
 
 
-def interactive_output_dir():
+def interactive_output_dir(selected_accounts=None):
     """Let user choose output directory."""
     default = DEFAULT_OUTPUT_DIR
+    if selected_accounts:
+        print_selected_accounts_context(selected_accounts)
     print()
     path = input(f"  Output directory [{default}]: ").strip()
     return path if path else default
@@ -1127,6 +1436,7 @@ def build_parser():
         examples:
           %(prog)s                                    Interactive mode
           %(prog)s --account user@example.com          Export specific account
+          %(prog)s --app desktop --account user@example.com
           %(prog)s --all --format both                 Export all accounts, EML + MBOX
           %(prog)s --account user@example.com --folder INBOX --date-from 2024-01-01
 
@@ -1147,6 +1457,12 @@ def build_parser():
     parser.add_argument(
         "--all", action="store_true", dest="export_all",
         help="Export all accounts without prompting",
+    )
+    parser.add_argument(
+        "--app",
+        choices=["auto", "classic", "desktop"],
+        default="auto",
+        help="Spark app/source to export from (default: auto)",
     )
     parser.add_argument(
         "--output", "-o",
@@ -1215,12 +1531,7 @@ def main():
     args = parser.parse_args()
 
     # Determine if interactive mode — ANY argument means non-interactive
-    has_any_arg = any([
-        args.account, args.export_all, args.list_accounts, args.list_folders,
-        args.folder, args.date_from, args.date_to,
-        args.output, args.format, args.dry_run, args.quiet,
-    ])
-    is_interactive = not has_any_arg
+    is_interactive = len(sys.argv) == 1
 
     # Check Python version
     if sys.version_info < (3, 8):
@@ -1233,10 +1544,21 @@ def main():
 
     # Detect Spark
     detector = SparkDetector()
-    if not detector.detect():
+    if not detector.detect(app_choice=None if is_interactive else args.app):
         sys.exit(1)
 
-    if not args.quiet:
+    if is_interactive:
+        if not args.quiet:
+            detector.print_app_status()
+            print()
+            input("  Press Enter to select Spark app...")
+        if not interactive_select_app(detector):
+            print("No Spark app selected. Exiting.")
+            sys.exit(0)
+        if not args.quiet:
+            print()
+            detector.print_selected_source_status()
+    elif not args.quiet:
         detector.print_status()
 
     # Connect to databases
@@ -1314,15 +1636,6 @@ def main():
             print(f"  python3 spark_mail_export.py --all")
             sys.exit(1)
         else:
-            # Show accounts summary before curses takes over the screen
-            print(f"\n  Found {len(accounts)} email account(s):\n")
-            for acc in accounts:
-                email = acc["email"] or acc["display_name"] or f"Account {acc['pk']}"
-                count = acc["message_count"]
-                print(f"    • {email:<40} ({count:,} emails)")
-            print()
-            input("  Press Enter to select accounts...")
-
             selected = interactive_select_accounts(accounts)
             if not selected:
                 print("No accounts selected. Exiting.")
@@ -1330,9 +1643,9 @@ def main():
 
         # Export options
         if is_interactive:
-            folder_filter, date_from, date_to = interactive_export_options()
+            folder_filter, date_from, date_to = interactive_export_options(selected)
             export_format = interactive_format()
-            output_dir = interactive_output_dir()
+            output_dir = interactive_output_dir(selected)
         else:
             folder_filter = args.folder
             date_from = args.date_from

@@ -5,13 +5,13 @@
 `spark-mac-mail-export` is designed with security as a first-class concern:
 
 ### Read-Only Access
-All database connections are opened in **read-only mode** (`?mode=ro`). The tool cannot modify, corrupt, or delete any of Spark's data, even accidentally.
+All Spark database connections are opened in **read-only mode** (`?mode=ro`). The tool cannot modify, corrupt, or delete any of Spark's data, even accidentally.
 
 ### No Network Access
 This tool works **100% offline**. It makes zero HTTP requests, DNS lookups, or any other network calls. Your email data never leaves your machine.
 
 ### No Credentials
-This tool does **not** read, access, or store any passwords, OAuth tokens, API keys, or authentication credentials. It only reads email metadata and cached message content.
+This tool does **not** read, access, or store any passwords, OAuth tokens, API keys, or authentication credentials. It only reads email metadata, cached message content, and locally cached attachment files.
 
 ### Zero Dependencies
 The tool uses **only the Python standard library**. There are no third-party packages that could introduce supply chain vulnerabilities.
@@ -32,6 +32,10 @@ grep -n "urllib\|requests\|http\|socket\|ssl" spark_mail_export.py
 
 # Check for any write operations on Spark's database (there should be none)
 grep -n "INSERT\|UPDATE\|DELETE\|DROP\|ALTER\|CREATE" spark_mail_export.py
+
+# Check the selectable Spark sources
+python3 spark_mail_export.py --list-accounts --app classic
+python3 spark_mail_export.py --list-accounts --app desktop
 ```
 
 ## Reporting a Vulnerability
@@ -47,8 +51,10 @@ If you discover a security issue, please report it responsibly:
 
 This tool only interacts with files on your local filesystem. The security scope is limited to:
 
-- Reading SQLite databases in `~/Library/Group Containers/`
-- Reading attachment files in the same directory
-- Writing exported `.eml`, `.mbox`, and `.csv` files to a user-specified directory
+- Reading Spark Classic SQLite databases in `~/Library/Group Containers/3L68KQB4HG.group.com.readdle.smartemail/databases/`
+- Reading Spark Desktop SQLite databases in `~/Library/Application Support/Spark Desktop/core-data/` or `~/Library/Containers/com.readdle.SparkDesktop*/Data/Library/Application Support/Spark Desktop/core-data/`
+- Reading locally cached attachment files from Spark Classic `messagesData/` or Spark Desktop's `Library/Caches/Spark Desktop/messagesData/`
+- Reading installed Spark app `Info.plist` metadata to display app names and versions
+- Writing exported `.eml`, `.mbox`, `.csv`, and summary `.txt` files to a user-specified directory
 
 No other files, directories, or system resources are accessed.

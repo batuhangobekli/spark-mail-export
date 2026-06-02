@@ -7,8 +7,8 @@ Export your emails from [Spark Mail](https://sparkmailapp.com)'s local cache on 
 ## ✨ Features
 
 - **Zero setup** — single Python script, no external dependencies
-- **Auto-detects** Spark Classic (v2) and Spark Desktop (v3, +AI)
-- **Interactive UI** — arrow-key navigation with checkboxes, or use CLI flags for automation
+- **Auto-detects** Spark Classic (Legacy) and Spark Desktop (New)
+- **Interactive UI** — persistent header, Spark app selection, arrow-key navigation with checkboxes, or use CLI flags for automation
 - **Multiple formats** — export to `.eml` files, `.mbox` archives, or both
 - **Organized output** — emails sorted by folder with a searchable CSV index
 - **Read-only** — opens databases in read-only mode, cannot modify Spark's data
@@ -26,7 +26,7 @@ cd spark-mac-mail-export
 python3 spark_mail_export.py
 ```
 
-That's it. The script will auto-detect Spark, show your accounts, and guide you through the export.
+That's it. The script will auto-detect installed Spark apps, ask which source to export from, show your accounts, and guide you through the export.
 
 ## 📖 Usage
 
@@ -39,10 +39,12 @@ python3 spark_mail_export.py
 ```
 
 You'll get:
-1. Auto-detection of your Spark installation and version
-2. A list of all email accounts sorted by email count
-3. **Arrow-key navigation** (↑/↓) with **Space** to toggle and **Enter** to confirm
-4. Step-by-step prompts for format and output directory
+1. Auto-detection of Spark Classic (Legacy) and Spark Desktop (New)
+2. A Spark app/source selector when both apps are available
+3. A list of email accounts from the selected source, sorted by email count
+4. **Arrow-key navigation** (↑/↓) with **Space** to toggle and **Enter** to confirm
+5. Selected-account context on folder/date/output prompts
+6. Step-by-step prompts for format and output directory
 
 > **Note:** The interactive UI uses Python's built-in `curses` module. If your terminal doesn't support it, the tool falls back to plain text input automatically.
 
@@ -53,6 +55,12 @@ Pass **any argument** and the tool runs directly — no interactive UI:
 ```bash
 # Export a specific account
 python3 spark_mail_export.py --account user@example.com
+
+# Export using Spark Desktop's local cache
+python3 spark_mail_export.py --app desktop --account user@example.com
+
+# Export using Spark Classic's local cache
+python3 spark_mail_export.py --app classic --account user@example.com
 
 # Export all accounts
 python3 spark_mail_export.py --all
@@ -72,6 +80,9 @@ python3 spark_mail_export.py --all --dry-run
 # List all accounts
 python3 spark_mail_export.py --list-accounts
 
+# List Spark Desktop accounts
+python3 spark_mail_export.py --app desktop --list-accounts
+
 # List folders for a specific account
 python3 spark_mail_export.py --list-folders user@example.com
 ```
@@ -81,6 +92,7 @@ python3 spark_mail_export.py --list-folders user@example.com
 ```
 --account EMAIL        Export specific account (by email address or display name)
 --all                  Export all accounts without prompting
+--app APP              Source app: auto, classic, or desktop (default: auto)
 --output, -o DIR       Output directory (default: ~/Desktop/spark-export)
 --format, -f FMT       eml, mbox, or both (default: eml)
 --folder NAME          Filter by folder name (e.g., INBOX, 'Sent Mail')
@@ -136,9 +148,9 @@ For detailed instructions, see [docs/viewing_eml_files.md](docs/viewing_eml_file
 | Spark Version | Status | Notes |
 |---------------|--------|-------|
 | **Spark Classic (v2)** | ✅ Tested | Native macOS app |
-| **Spark Desktop (v3, +AI)** | ✅ Expected | Shares same database container |
+| **Spark Desktop (v3, +AI)** | ✅ Tested | Uses Spark Desktop's `core-data` cache |
 
-Both versions use the same Group Container (`3L68KQB4HG.group.com.readdle.smartemail`) and database schema. The tool auto-detects which version is installed.
+Spark Classic stores mail data in the shared Group Container (`3L68KQB4HG.group.com.readdle.smartemail/databases`). Spark Desktop stores mail data under its own `Spark Desktop/core-data` directory. The schemas are compatible for the export fields this tool reads, and the tool detects both installed apps so you can choose the source with `--app` or the interactive selector.
 
 ### Requirements
 
@@ -214,6 +226,9 @@ Contributions are welcome! Please:
 ```bash
 python3 tests/test_sanitize.py
 python3 tests/test_address_parser.py
+python3 tests/test_utils.py
+python3 tests/test_db_reader.py
+python3 tests/test_detector.py
 ```
 
 ### Technical Documentation

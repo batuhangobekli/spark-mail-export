@@ -276,6 +276,25 @@ def test_email_exporter_mbox():
         shutil.rmtree(out_dir)
 
 
+def test_attachment_lookup_rejects_path_traversal():
+    mock_db = MockSparkDatabase()
+    try:
+        reader = SparkDatabaseReader(
+            mock_db.messages_db_path,
+            mock_db.cache_db_path,
+            mock_db.messages_data_dir,
+        )
+        msg_dir = os.path.join(mock_db.messages_data_dir, "1", "101")
+        os.makedirs(msg_dir)
+        outside_path = os.path.join(mock_db.temp_dir, "outside.txt")
+        with open(outside_path, "w", encoding="utf-8") as f:
+            f.write("outside")
+
+        assert reader.find_local_attachment(1, 101, "../../outside.txt") is None
+    finally:
+        mock_db.cleanup()
+
+
 if __name__ == "__main__":
     test_funcs = [v for k, v in globals().items() if k.startswith("test_")]
     passed = 0

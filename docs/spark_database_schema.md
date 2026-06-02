@@ -6,7 +6,7 @@ Technical documentation of how Spark Mail stores email data locally on macOS.
 
 ## File Locations
 
-Spark uses a shared Group Container accessible by both Spark Classic and Spark Desktop:
+Spark Classic stores mail data in a shared Group Container:
 
 ```
 ~/Library/Group Containers/3L68KQB4HG.group.com.readdle.smartemail/
@@ -27,6 +27,23 @@ Spark uses a shared Group Container accessible by both Spark Classic and Spark D
 │       │   └── ...
 │       └── ...
 ```
+
+Spark Desktop stores mail data in its app container:
+
+```
+~/Library/Containers/com.readdle.SparkDesktop.appstore/Data/Library/Application Support/Spark Desktop/
+├── core-data/
+│   ├── messages.sqlite          # Accounts, messages, folders, attachments metadata
+│   ├── cache.sqlite             # Cached HTML bodies and IMAP data
+│   ├── search_fts5.sqlite       # Full-text search index
+│   ├── settings.sqlite          # App settings
+│   └── ...
+
+~/Library/Containers/com.readdle.SparkDesktop.appstore/Data/Library/Caches/Spark Desktop/
+└── messagesData/                # Locally cached attachment files
+```
+
+The Classic and Desktop schemas are compatible for the account, message, folder, body, and attachment fields used by this exporter.
 
 ## messages.sqlite
 
