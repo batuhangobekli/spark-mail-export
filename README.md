@@ -1,4 +1,4 @@
-# ✉️ spark-mac-mail-export
+# ✉️ Spark Mac Mail Export
 
 Export your emails from [Spark Mail](https://sparkmailapp.com)'s local cache on macOS.
 
