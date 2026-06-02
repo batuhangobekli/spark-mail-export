@@ -36,7 +36,7 @@ dependencies = []
 Homepage = "https://github.com/batuhangobekli/spark-mac-mail-export"
 Repository = "https://github.com/batuhangobekli/spark-mac-mail-export"
 Issues = "https://github.com/batuhangobekli/spark-mac-mail-export/issues"
-Changelog = "https://github.com/batuhangobekli/spark-mac-mail-export/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/batuhangobekli/spark-mac-mail-export/blob/master/CHANGELOG.md"
 
 [project.scripts]
 spark-mac-mail-export = "spark_mail_export:main"

@@ -199,7 +199,7 @@ You can audit the entire tool — it's a single Python file. See [SECURITY.md](S
 ### Direct Download (Simplest)
 
 ```bash
-curl -sLO https://raw.githubusercontent.com/batuhangobekli/spark-mac-mail-export/main/spark_mail_export.py
+curl -sLO https://raw.githubusercontent.com/batuhangobekli/spark-mac-mail-export/master/spark_mail_export.py
 python3 spark_mail_export.py
 ```
 
