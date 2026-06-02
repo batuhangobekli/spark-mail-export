@@ -9,6 +9,16 @@ Export your emails from [Spark Mail](https://sparkmailapp.com)'s local cache on 
 
 > Works even when email accounts are **disabled or deleted** — as long as Spark still has the data cached locally on your Mac.
 
+## ⚙️ Compatibility
+
+| Spark Version | Status |
+|---------------|--------|
+| **Spark Classic (v2)** | ✅ Tested|
+| **Spark Desktop (v3, +AI)** | ✅ Tested|
+
+Spark Classic stores mail data in the shared Group Container (`3L68KQB4HG.group.com.readdle.smartemail/databases`). Spark Desktop stores mail data under its own `Spark Desktop/core-data` directory. The schemas are compatible for the export fields this tool reads, and the tool detects both installed apps so you can choose the source with `--app` or the interactive selector.
+
+
 ## ✨ Features
 
 - **Zero setup** — single Python script, no external dependencies
@@ -147,15 +157,6 @@ Accounts are sorted by email count (highest first). Emails are organized into pe
 | **Web browser** | Open `.eml` file directly for HTML emails |
 
 For detailed instructions, see [docs/viewing_eml_files.md](docs/viewing_eml_files.md).
-
-## ⚙️ Compatibility
-
-| Spark Version | Status | Notes |
-|---------------|--------|-------|
-| **Spark Classic (v2)** | ✅ Tested | Native macOS app |
-| **Spark Desktop (v3, +AI)** | ✅ Tested | Uses Spark Desktop's `core-data` cache |
-
-Spark Classic stores mail data in the shared Group Container (`3L68KQB4HG.group.com.readdle.smartemail/databases`). Spark Desktop stores mail data under its own `Spark Desktop/core-data` directory. The schemas are compatible for the export fields this tool reads, and the tool detects both installed apps so you can choose the source with `--app` or the interactive selector.
 
 ### Requirements
 
