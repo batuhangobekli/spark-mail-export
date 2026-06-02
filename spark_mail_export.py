@@ -18,7 +18,7 @@ License: MIT
 Repository: https://github.com/batuhangobekli/spark-mac-mail-export
 """
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 
 import argparse
 import csv
@@ -79,7 +79,7 @@ DEFAULT_OUTPUT_DIR = os.path.expanduser("~/Desktop/spark-export")
 
 BANNER = r"""
 ╔══════════════════════════════════════════════════════════════╗
-║              ✉  Spark Mac Mail Export v0.0.1                 ║
+║              ✉  Spark Mac Mail Export v0.0.2                 ║
 ║     Export your emails from Spark's local cache on macOS     ║
 ╚══════════════════════════════════════════════════════════════╝
 """
