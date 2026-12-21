@@ -848,8 +848,8 @@ class SparkDatabaseReader:
                 .replace(tzinfo=timezone.utc)
                 .timestamp()
             )
-            query += " AND receivedDate <= ?"
-            params.append(ts + 86400)  # End of day
+            query += " AND receivedDate < ?"
+            params.append(ts + 86400)  # Exclusive start of the next UTC day
 
         query += " ORDER BY receivedDate ASC"
 

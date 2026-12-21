@@ -176,6 +176,20 @@ def test_database_reader_accounts():
         mock_db.cleanup()
 
 
+def test_adjacent_date_filters_do_not_duplicate_midnight():
+    mock_db = MockSparkDatabase()
+    reader = SparkDatabaseReader(mock_db.messages_db_path, mock_db.cache_db_path, mock_db.messages_data_dir)
+    try:
+        assert reader.connect()
+        # Message 101 arrived at 2024-01-01 00:00:00 UTC.
+        assert reader.get_messages(1, date_to="2023-12-31") == []
+        rows = reader.get_messages(1, date_from="2024-01-01", date_to="2024-01-01")
+        assert [row["pk"] for row in rows] == [101]
+    finally:
+        reader.close()
+        mock_db.cleanup()
+
+
 def test_database_reader_messages():
     mock_db = MockSparkDatabase()
     try:
